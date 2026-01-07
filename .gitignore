@@ -1,0 +1,30 @@
+# SSH Private Keys
+*.pem
+*.key
+*.ppk
+
+# Ansible
+*.retry
+.ansible/
+ansible.log
+
+# Environment files
+.env
+*.secret
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+

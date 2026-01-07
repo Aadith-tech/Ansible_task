@@ -1,0 +1,40 @@
+---
+- name: Install and Configure Nginx
+  hosts: webservers
+  become: yes
+
+  tasks:
+    - name: Update apt cache
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Install Nginx
+      apt:
+        name: nginx
+        state: present
+
+    - name: Start and enable Nginx
+      service:
+        name: nginx
+        state: started
+        enabled: yes
+
+    - name: Create custom index.html
+      copy:
+        content: |
+          <!DOCTYPE html>
+          <html>
+          <head><title>Ansible Managed Server</title></head>
+          <body>
+            <h1>Welcome! Nginx installed via Ansible</h1>
+            <p>Server is running successfully!</p>
+          </body>
+          </html>
+        dest: /var/www/html/index.html
+        mode: '0644'
+
+    - name: Verify Nginx is running
+      uri:
+        url: http://localhost
+        status_code: 200

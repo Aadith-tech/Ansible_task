@@ -1,0 +1,82 @@
+---
+- name: Install and Configure PostgreSQL
+  hosts: webservers
+  become: yes
+
+  vars:
+    postgres_database: "testdb"
+    postgres_user: "appuser"
+    postgres_password: "AppPass123!"
+
+  tasks:
+    - name: Install PostgreSQL
+      apt:
+        name:
+          - postgresql
+          - postgresql-contrib
+          - python3-psycopg2
+        state: present
+        update_cache: yes
+
+    - name: Start and enable PostgreSQL
+      service:
+        name: postgresql
+        state: started
+        enabled: yes
+
+    - name: Create PostgreSQL database
+      postgresql_db:
+        name: "{{ postgres_database }}"
+        state: present
+      become_user: postgres
+
+    - name: Create PostgreSQL user
+      postgresql_user:
+        name: "{{ postgres_user }}"
+        password: "{{ postgres_password }}"
+        state: present
+      become_user: postgres
+
+    - name: Grant privileges to user
+      postgresql_privs:
+        database: "{{ postgres_database }}"
+        privs: ALL
+        type: database
+        role: "{{ postgres_user }}"
+      become_user: postgres
+
+    - name: Create products table
+      postgresql_query:
+        db: "{{ postgres_database }}"
+        query: |
+          CREATE TABLE IF NOT EXISTS products (
+            id SERIAL PRIMARY KEY,
+            name VARCHAR(100) NOT NULL,
+            price DECIMAL(10,2) NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+          );
+      become_user: postgres
+
+    - name: Seed sample data into products table
+      postgresql_query:
+        db: "{{ postgres_database }}"
+        query: |
+          INSERT INTO products (name, price) VALUES
+          ('Laptop', 999.99),
+          ('Mouse', 25.50),
+          ('Keyboard', 75.00),
+          ('Monitor', 299.99),
+          ('Headphones', 150.00)
+          ON CONFLICT DO NOTHING;
+      become_user: postgres
+
+    - name: Verify data was inserted
+      postgresql_query:
+        db: "{{ postgres_database }}"
+        query: "SELECT COUNT(*) as count FROM products;"
+      become_user: postgres
+      register: product_count
+
+    - name: Display product count
+      debug:
+        msg: "Total products in database: {{ product_count.query_result[0].count }}"

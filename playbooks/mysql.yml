@@ -1,0 +1,99 @@
+---
+- name: Install and Configure MySQL
+  hosts: webservers
+  become: yes
+
+  vars:
+    mysql_root_password: "RootPass123!"
+    mysql_database: "testdb"
+    mysql_user: "appuser"
+    mysql_password: "AppPass123!"
+
+  tasks:
+    - name: Install MySQL Server
+      apt:
+        name:
+          - mysql-server
+          - python3-pymysql
+        state: present
+        update_cache: yes
+
+    - name: Start and enable MySQL
+      service:
+        name: mysql
+        state: started
+        enabled: yes
+
+    - name: Check if root password is already set
+      shell: |
+        mysql -u root -p'{{ mysql_root_password }}' -e "SELECT 1"
+      register: mysql_root_check
+      failed_when: false
+      changed_when: false
+      no_log: true
+
+    - name: Set MySQL root password for first time setup
+      mysql_user:
+        name: root
+        password: "{{ mysql_root_password }}"
+        login_unix_socket: /var/run/mysqld/mysqld.sock
+        host: localhost
+        priv: '*.*:ALL,GRANT'
+        state: present
+        plugin: mysql_native_password
+      when: mysql_root_check.rc != 0
+
+    - name: Create MySQL database
+      mysql_db:
+        name: "{{ mysql_database }}"
+        state: present
+        login_user: root
+        login_password: "{{ mysql_root_password }}"
+
+    - name: Create MySQL user
+      mysql_user:
+        name: "{{ mysql_user }}"
+        password: "{{ mysql_password }}"
+        priv: "{{ mysql_database }}.*:ALL"
+        host: '%'
+        state: present
+        login_user: root
+        login_password: "{{ mysql_root_password }}"
+
+    - name: Create users table
+      mysql_query:
+        login_user: "{{ mysql_user }}"
+        login_password: "{{ mysql_password }}"
+        login_db: "{{ mysql_database }}"
+        query: |
+          CREATE TABLE IF NOT EXISTS users (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(100) NOT NULL,
+            email VARCHAR(100) NOT NULL UNIQUE,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+          );
+
+    - name: Seed sample data into users table
+      mysql_query:
+        login_user: "{{ mysql_user }}"
+        login_password: "{{ mysql_password }}"
+        login_db: "{{ mysql_database }}"
+        query: |
+          INSERT IGNORE INTO users (name, email) VALUES
+          ('AkashMalviya', 'AkashMalviya@gmail.com'),
+          ('LovepreetSingh', 'LovepreetSingh@gmail.com'),
+          ('AdityaKumarPrasad', 'AdityaKumarPrasad@gmail.com'),
+          ('ArmanBisht', 'ArmanBisht@gmail.com'),
+          ('NeerajChandraNakka', 'NeerajChandraNakka@gmail.com');
+
+    - name: Verify data was inserted
+      mysql_query:
+        login_user: "{{ mysql_user }}"
+        login_password: "{{ mysql_password }}"
+        login_db: "{{ mysql_database }}"
+        query: "SELECT COUNT(*) as count FROM users;"
+      register: user_count
+
+    - name: Display user count
+      debug:
+        msg: "Total users in database: {{ user_count.query_result[0][0].count }}"
